@@ -1,0 +1,57 @@
+server:
+  port: 9000
+
+spring:
+  profiles:
+    active: local
+  application:
+    name: gateway
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR}
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      routes:
+        # 用户服务
+        - id: service-user
+          uri: lb://service-user
+          predicates:
+            - Path=/api/user/**
+          filters:
+            - StripPrefix=1
+
+        # 活动服务
+        - id: service-event
+          uri: lb://service-event
+          predicates:
+            - Path=/api/event/**
+          filters:
+            - StripPrefix=1
+
+        # 订单服务
+        - id: service-order
+          uri: lb://service-order
+          predicates:
+            - Path=/api/order/**
+          filters:
+            - StripPrefix=1
+
+        # 支付服务
+        - id: service-pay
+          uri: lb://service-pay
+          predicates:
+            - Path=/api/pay/**
+          filters:
+            - StripPrefix=1
+
+    sentinel:
+      transport:
+        dashboard: ${SENTINEL_DASHBOARD}
+
+logging:
+  level:
+    org.springframework.cloud.gateway: debug

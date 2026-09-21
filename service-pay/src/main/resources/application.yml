@@ -1,0 +1,46 @@
+server:
+  port: 8004
+
+spring:
+  profiles:
+    active: local
+  application:
+    name: service-pay
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
+      database: ${REDIS_DB}
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR}
+      config:
+        import-check:
+          enabled: false
+    sentinel:
+      transport:
+        dashboard: ${SENTINEL_DASHBOARD}
+
+mybatis-plus:
+  mapper-locations: classpath:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+
+logging:
+  level:
+    com.ticket.pay: debug
+
+rocketmq:
+  name-server: ${ROCKETMQ_ADDR}
+  producer:
+    group: pay-producer-group
