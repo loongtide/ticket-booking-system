@@ -1,5 +1,6 @@
 package com.ticket.order.consumer;
 
+import com.ticket.common.result.R;
 import com.ticket.order.dto.RefundRetryMessage;
 import com.ticket.order.entity.Order;
 import com.ticket.order.entity.RefundRecord;
@@ -55,8 +56,12 @@ public class RefundRetryConsumer implements RocketMQListener<RefundRetryMessage>
             record.setRetryCount(record.getRetryCount() + 1);
             refundRecordMapper.updateById(record);
 
-            // 调用支付服务退款
-            payFeignClient.refund(record.getOrderNo(), record.getRefundAmount(), record.getReason());
+            // 调用支付服务退款（Feign 降级会返回 code=500 的 R，需校验业务码）
+            R<Void> refundResult = payFeignClient.refund(record.getOrderNo(), record.getRefundAmount(), record.getReason());
+            if (refundResult == null || refundResult.getCode() == null || refundResult.getCode() != 200) {
+                throw new RuntimeException("支付服务退款失败: "
+                        + (refundResult != null ? refundResult.getMessage() : "无响应"));
+            }
 
             // 退款成功
             record.setStatus(2); // 成功

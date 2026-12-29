@@ -177,7 +177,7 @@ USE `service-pay`;
 CREATE TABLE IF NOT EXISTS `t_pay_record` (
     `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
     `pay_no` VARCHAR(64) NOT NULL COMMENT '支付流水号',
-    `order_id` BIGINT NOT NULL COMMENT '关联订单ID',
+    `order_id` BIGINT DEFAULT NULL COMMENT '关联订单ID（创建支付时仅传订单号，可为空）',
     `order_no` VARCHAR(64) NOT NULL COMMENT '订单号',
     `user_id` BIGINT NOT NULL COMMENT '用户ID',
     `amount` DECIMAL(10,2) NOT NULL COMMENT '支付金额',
@@ -191,21 +191,19 @@ CREATE TABLE IF NOT EXISTS `t_pay_record` (
     INDEX `idx_user_id` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='支付记录表';
 
--- 退款记录表（支付服务侧）
+-- 退款记录表（支付服务侧，字段与 Pay 服务 RefundRecord 实体一致）
 CREATE TABLE IF NOT EXISTS `t_refund_record` (
     `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
-    `order_id` BIGINT NOT NULL COMMENT '关联订单ID',
-    `order_no` VARCHAR(64) NOT NULL COMMENT '订单号',
-    `refund_amount` DECIMAL(10,2) NOT NULL COMMENT '退款金额',
+    `refund_no` VARCHAR(64) NOT NULL COMMENT '退款流水号',
+    `pay_no` VARCHAR(64) NOT NULL COMMENT '支付流水号',
+    `order_id` BIGINT DEFAULT NULL COMMENT '关联订单ID（可为空）',
+    `amount` DECIMAL(10,2) NOT NULL COMMENT '退款金额',
     `reason` VARCHAR(255) DEFAULT NULL COMMENT '退款原因',
-    `status` TINYINT NOT NULL DEFAULT 0 COMMENT '0待处理 1处理中 2成功 3失败',
-    `retry_count` INT NOT NULL DEFAULT 0 COMMENT '重试次数',
-    `error_msg` VARCHAR(500) DEFAULT NULL COMMENT '最后一次错误信息',
+    `status` TINYINT NOT NULL DEFAULT 0 COMMENT '0处理中 1已退款',
     `create_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    `update_time` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
     PRIMARY KEY (`id`),
-    INDEX `idx_order_id` (`order_id`),
-    INDEX `idx_status` (`status`)
+    UNIQUE KEY `uk_refund_no` (`refund_no`),
+    INDEX `idx_pay_no` (`pay_no`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='退款记录表';
 
 -- ============================================================
@@ -216,11 +214,11 @@ CREATE TABLE IF NOT EXISTS `t_refund_record` (
 USE `service-user`;
 
 INSERT INTO `t_user` (`username`, `password`, `phone`, `nickname`, `avatar`, `status`, `role`) VALUES
-('13800138000', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5EH', '13800138000', '张三', 'https://api.dicebear.com/avataaars/1', 1, 0),
-('13800138001', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5EH', '13800138001', '李四', 'https://api.dicebear.com/avataaars/2', 1, 1),
-('13800138002', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5EH', '13800138002', '王五', 'https://api.dicebear.com/avataaars/3', 1, 1),
-('13800138003', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5EH', '13800138003', '赵六', 'https://api.dicebear.com/avataaars/4', 1, 1),
-('13800138004', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5EH', '13800138004', '孙七', 'https://api.dicebear.com/avataaars/5', 1, 1);
+('13800138000', '$2a$10$b5Bly6PCATc3SMZIVgzQ0.8tCWKe9SteODO7aiXa5J88p30Ofh622', '13800138000', '张三', 'https://api.dicebear.com/avataaars/1', 1, 0),
+('13800138001', '$2a$10$b5Bly6PCATc3SMZIVgzQ0.8tCWKe9SteODO7aiXa5J88p30Ofh622', '13800138001', '李四', 'https://api.dicebear.com/avataaars/2', 1, 1),
+('13800138002', '$2a$10$b5Bly6PCATc3SMZIVgzQ0.8tCWKe9SteODO7aiXa5J88p30Ofh622', '13800138002', '王五', 'https://api.dicebear.com/avataaars/3', 1, 1),
+('13800138003', '$2a$10$b5Bly6PCATc3SMZIVgzQ0.8tCWKe9SteODO7aiXa5J88p30Ofh622', '13800138003', '赵六', 'https://api.dicebear.com/avataaars/4', 1, 1),
+('13800138004', '$2a$10$b5Bly6PCATc3SMZIVgzQ0.8tCWKe9SteODO7aiXa5J88p30Ofh622', '13800138004', '孙七', 'https://api.dicebear.com/avataaars/5', 1, 1);
 
 INSERT INTO `t_viewer` (`user_id`, `name`, `id_card`, `phone`) VALUES
 (1, '张三', '110101199001011234', '13800138000'),
@@ -307,5 +305,22 @@ INSERT INTO `t_ticket_level` (`session_id`, `level_name`, `price`, `total_stock`
 (13, '一等座', 880.00, 80, 80),
 (13, '二等座', 580.00, 150, 150),
 (13, '三等座', 380.00, 200, 200);
+
+-- 为每个票档生成可选座位（每档最多 30 个，3 行 × 10 列），用于演示选座购票
+-- 注意：available_stock 仅作展示兜底，实际余票由 t_seat 中 status=0 的数量计算
+INSERT INTO `t_seat` (`session_id`, `ticket_level_id`, `area`, `row_num`, `col_num`, `status`)
+WITH RECURSIVE seq AS (
+    SELECT 1 AS n
+    UNION ALL
+    SELECT n + 1 FROM seq WHERE n < 30
+)
+SELECT tl.session_id,
+       tl.id,
+       tl.level_name,
+       CHAR(65 + FLOOR((seq.n - 1) / 10)),
+       CAST((seq.n - 1) % 10 + 1 AS CHAR),
+       0
+FROM `t_ticket_level` tl
+JOIN seq ON seq.n <= LEAST(tl.total_stock, 30);
 
 SELECT '✅ 全部数据库和表创建完成！' AS result;

@@ -1,5 +1,6 @@
 package com.ticket.order.consumer;
 
+import com.ticket.common.result.R;
 import com.ticket.order.dto.RefundProcessMessage;
 import com.ticket.order.entity.Order;
 import com.ticket.order.entity.OrderItem;
@@ -68,8 +69,14 @@ public class RefundProcessConsumer implements RocketMQListener<RefundProcessMess
         for (OrderItem item : items) {
             if (item.getSeatId() != null) {
                 try {
-                    eventFeignClient.releaseSeat(item.getSeatId());
-                    log.info("退票释放座位成功: seatId={}", item.getSeatId());
+                    R<?> releaseResult = eventFeignClient.releaseSeat(item.getSeatId());
+                    if (releaseResult == null || releaseResult.getCode() == null || releaseResult.getCode() != 200) {
+                        log.error("退票释放座位失败: seatId={}, message={}", item.getSeatId(),
+                                releaseResult != null ? releaseResult.getMessage() : "无响应");
+                        allSuccess = false;
+                    } else {
+                        log.info("退票释放座位成功: seatId={}", item.getSeatId());
+                    }
                 } catch (Exception e) {
                     log.error("退票释放座位失败: seatId={}", item.getSeatId(), e);
                     allSuccess = false;
@@ -77,10 +84,14 @@ public class RefundProcessConsumer implements RocketMQListener<RefundProcessMess
             }
         }
 
-        // 2. 调用支付服务退款
+        // 2. 调用支付服务退款（Feign 降级会返回 code=500 的 R，不能只看是否抛异常）
         if (order.getRefundStatus() == null || order.getRefundStatus() != 3) {
             try {
-                payFeignClient.refund(msg.getOrderNo(), order.getTotalAmount(), msg.getReason());
+                R<Void> refundResult = payFeignClient.refund(msg.getOrderNo(), order.getTotalAmount(), msg.getReason());
+                if (refundResult == null || refundResult.getCode() == null || refundResult.getCode() != 200) {
+                    throw new RuntimeException("支付服务退款失败: "
+                            + (refundResult != null ? refundResult.getMessage() : "无响应"));
+                }
                 log.info("退票调用退款成功: orderNo={}", msg.getOrderNo());
                 // 退款成功，更新订单退款状态
                 order.setRefundStatus(3); // 退款成功

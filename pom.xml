@@ -18,7 +18,7 @@
         <module>service-pay</module>
     </modules>
     <groupId>com.ticket</groupId>
-    <artifactId>ticket‑booking‑system</artifactId>
+    <artifactId>ticket-booking-system</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>cloud_demo</name>
     <description>cloud_demo</description>

@@ -3,7 +3,8 @@ import request from '@/utils/request'
 export function createOrderApi(data: {
   eventId: number
   sessionId: number
-  items: { ticketLevelId: number; quantity: number; viewerName: string; viewerIdNumber: string }[]
+  requestId: string
+  items: { ticketLevelId: number; seatId: number; viewerName: string; viewerIdNumber: string }[]
 }) {
   return request.post('/order/create', data)
 }
@@ -28,10 +29,10 @@ export function fakePayApi(id: string) {
   return request.post(`/order/${id}/fake-pay`)
 }
 
-export function createPaymentApi(orderId: string, payChannel: string) {
-  return request.post('/pay/create', { orderId, payChannel })
+export function createPaymentApi(orderNo: string, amount: number, payChannel: number) {
+  return request.post('/pay/create', { orderNo, amount, payChannel })
 }
 
-export function simulatePayApi(payNo: string) {
-  return request.post('/pay/simulate', { orderNo: payNo, amount: 0, payChannel: 2 })
+export function simulatePayApi(orderNo: string) {
+  return request.post('/pay/simulate', { orderNo })
 }

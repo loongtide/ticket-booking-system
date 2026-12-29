@@ -4,8 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.ticket.common.constant.RedisConstant;
 import com.ticket.common.exception.BizException;
 import com.ticket.common.result.R;
-import com.ticket.event.vo.TicketLevelVO;
-import com.ticket.event.vo.SeatVO;
+import com.ticket.common.vo.TicketLevelVO;
 import com.ticket.order.dto.CreateOrderDTO;
 import com.ticket.order.dto.OrderItemDTO;
 import com.ticket.order.dto.RefundProcessMessage;
@@ -130,6 +129,7 @@ public class OrderServiceImpl implements OrderService {
             vo.setId(order.getId());
             vo.setOrderNo(order.getOrderNo());
             vo.setEventId(order.getEventId());
+            vo.setEventTitle(fetchEventTitle(order.getEventId()));
             vo.setTotalAmount(order.getTotalAmount());
             vo.setStatus(order.getStatus());
             vo.setPayTime(order.getPayTime());
@@ -137,6 +137,24 @@ public class OrderServiceImpl implements OrderService {
             vo.setCreateTime(order.getCreateTime());
             return vo;
         }).collect(Collectors.toList());
+    }
+
+    /** 订单列表展示用：查活动标题，活动服务不可用时降级为「活动<id>」 */
+    private String fetchEventTitle(Long eventId) {
+        try {
+            R<?> eventResult = eventFeignClient.getEventDetail(eventId);
+            if (eventResult != null && eventResult.getData() != null) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> eventData = (Map<String, Object>) eventResult.getData();
+                String title = (String) eventData.get("title");
+                if (title != null) {
+                    return title;
+                }
+            }
+        } catch (Exception e) {
+            log.warn("获取活动标题失败: eventId={}", eventId);
+        }
+        return "活动" + eventId;
     }
 
     @Override

@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
     <parent>
         <groupId>com.ticket</groupId>
-        <artifactId>ticket‑booking‑system</artifactId>
+        <artifactId>ticket-booking-system</artifactId>
         <version>0.0.1-SNAPSHOT</version>
     </parent>
 
@@ -63,11 +63,6 @@
         <dependency>
             <groupId>com.ticket</groupId>
             <artifactId>common</artifactId>
-            <version>0.0.1-SNAPSHOT</version>
-        </dependency>
-        <dependency>
-            <groupId>com.ticket</groupId>
-            <artifactId>service-event</artifactId>
             <version>0.0.1-SNAPSHOT</version>
         </dependency>
         <dependency>

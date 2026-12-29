@@ -88,7 +88,7 @@
         <div class="buy-bar-content">
           <span>已选 <b>{{ selectedSeats.length }}</b> 座 · 合计</span>
           <span class="total-price">¥{{ selectedTicket.price * selectedSeats.length }}</span>
-          <el-button type="primary" size="large" @click="showBuyDialog = true">确认下单</el-button>
+          <el-button type="primary" size="large" @click="onClickBuy">确认下单</el-button>
         </div>
       </div>
     </div>
@@ -154,14 +154,25 @@ onMounted(async () => {
   } catch (e) {
     console.error('加载活动详情失败', e)
   }
-  // 加载观演人
-  try {
-    const res = await listViewersApi()
-    viewers.value = res.data || []
-  } catch (e) {
-    console.error('加载观演人列表失败', e)
+  // 加载观演人（未登录时不请求，避免 401 被重定向到登录页）
+  if (localStorage.getItem('token')) {
+    try {
+      const res = await listViewersApi()
+      viewers.value = res.data || []
+    } catch (e) {
+      console.error('加载观演人列表失败', e)
+    }
   }
 })
+
+function onClickBuy() {
+  if (!localStorage.getItem('token')) {
+    ElMessage.warning('请先登录后再下单')
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  showBuyDialog.value = true
+}
 
 async function onSessionChange(sessionId: number) {
   try {

@@ -31,6 +31,7 @@ dist/
 
 # ===== Local environment config (DO NOT commit) =====
 application-local.yml
+deploy/.env
 
 # ===== Local images =====
 image/

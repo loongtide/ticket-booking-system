@@ -1,11 +1,11 @@
-package com.ticket.event.vo;
+package com.ticket.common.vo;
 
 import lombok.Data;
 
 import java.math.BigDecimal;
 
 /**
- * 票档VO
+ * 票档VO（活动服务与其他服务的共享契约）
  */
 @Data
 public class TicketLevelVO {

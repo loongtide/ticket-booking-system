@@ -1,5 +1,6 @@
 package com.ticket.event.vo;
 
+import com.ticket.common.vo.TicketLevelVO;
 import lombok.Data;
 
 import java.time.LocalDateTime;

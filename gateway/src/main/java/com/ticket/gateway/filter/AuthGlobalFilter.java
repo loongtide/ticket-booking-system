@@ -32,6 +32,7 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
             "/api/user/register",
             "/api/event/list",
             "/api/event/detail/**",
+            "/api/event/session/**",
             "/api/event/seats/**"
     );
 

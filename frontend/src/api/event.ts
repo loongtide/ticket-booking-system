@@ -1,6 +1,6 @@
 import request from '@/utils/request'
 
-export function listEventsApi(params: { page: number; size: number; keyword?: string; categoryId?: number; city?: string }) {
+export function listEventsApi(params: { page: number; size: number; keyword?: string; category?: number; city?: string }) {
   return request.get('/event/list', { params })
 }
 

@@ -1,0 +1,18 @@
+# syntax=docker/dockerfile:1
+# 前端构建 + Nginx 托管镜像，构建上下文为仓库根目录
+
+FROM node:20-alpine AS build
+ARG NPM_REGISTRY=https://registry.npmmirror.com
+WORKDIR /app
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --registry=${NPM_REGISTRY}
+
+COPY frontend/ ./
+# 项目存量 tsconfig 与 vue-tsc 不兼容（npm run build 会报 TS6306/TS6310），这里直接用 vite 构建
+RUN npx vite build
+
+FROM nginx:1.27-alpine
+COPY deploy/nginx/default.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 80

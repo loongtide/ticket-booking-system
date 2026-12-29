@@ -4,6 +4,8 @@ import com.alibaba.csp.sentinel.annotation.SentinelResource;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ticket.common.exception.BizException;
 import com.ticket.common.result.R;
+import com.ticket.common.vo.SeatVO;
+import com.ticket.common.vo.TicketLevelVO;
 import com.ticket.event.config.SentinelBlockHandler;
 import com.ticket.event.dto.EventCreateDTO;
 import com.ticket.event.dto.SeatGenerateDTO;

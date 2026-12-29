@@ -1,0 +1,284 @@
+# 微服务购票系统 - 全容器化部署编排
+# 用法：在 deploy/ 目录下执行
+#   docker compose up -d --build            # 构建并启动全部
+#   docker compose up -d mysql redis nacos rocketmq-namesrv rocketmq-broker sentinel-dashboard   # 只起中间件
+#   docker compose logs -f service-event    # 看某个服务日志
+#   docker compose down                     # 停止（保留数据卷）
+#   docker compose down -v                  # 停止并清空数据（MySQL 会重新执行初始化 SQL）
+
+name: ticket-booking
+
+# ============================================================
+# 应用服务公共环境变量
+# 关键点：SPRING_PROFILES_ACTIVE=docker 覆盖 application.yml 里的 local，
+# 使 application-local.yml 不生效，地址全部由下面的环境变量注入
+# ============================================================
+x-app-env: &app-env
+  SPRING_PROFILES_ACTIVE: docker
+  DB_USERNAME: root
+  DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-ticket123}
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_DB: "0"
+  NACOS_ADDR: nacos:8848
+  SENTINEL_DASHBOARD: sentinel:8858
+  TZ: Asia/Shanghai
+
+# 应用服务公共构建配置（同一个 Dockerfile，用 MODULE 参数区分模块）
+x-app-build: &app-build
+  context: ..
+  dockerfile: deploy/Dockerfile
+
+services:
+  # ============================================================
+  # 中间件
+  # ============================================================
+  mysql:
+    image: mysql:8.0.33
+    container_name: ticket-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-ticket123}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+    ports:
+      # 暴露到宿主机方便用 Navicat 等客户端查看数据
+      - "13306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 首次启动（空数据卷）时自动执行，建 4 个库 + 表 + 种子数据
+      - ../sql/ticketshow_init.sql:/docker-entrypoint-initdb.d/01-ticketshow_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - ticket-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: ticket-redis
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ticket-net
+
+  nacos:
+    image: nacos/nacos-server:v2.4.2
+    container_name: ticket-nacos
+    restart: unless-stopped
+    environment:
+      MODE: standalone
+      JVM_XMS: 256m
+      JVM_XMX: 512m
+      TZ: Asia/Shanghai
+    ports:
+      # 8848 控制台 / OpenAPI，9848 为 Nacos 2.x 客户端 gRPC 端口
+      - "8848:8848"
+      - "9848:9848"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8848/nacos/v1/console/health/readiness >/dev/null 2>&1 || bash -c 'echo > /dev/tcp/127.0.0.1/8848'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      - ticket-net
+
+  rocketmq-namesrv:
+    image: apache/rocketmq:5.3.1
+    container_name: ticket-rocketmq-namesrv
+    restart: unless-stopped
+    command: sh mqnamesrv
+    environment:
+      JAVA_OPT_EXT: "-Xms256m -Xmx256m"
+      TZ: Asia/Shanghai
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/9876'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - ticket-net
+
+  rocketmq-broker:
+    image: apache/rocketmq:5.3.1
+    container_name: ticket-rocketmq-broker
+    restart: unless-stopped
+    command: sh mqbroker -n rocketmq-namesrv:9876 -c /home/rocketmq/broker.conf
+    environment:
+      JAVA_OPT_EXT: "-Xms512m -Xmx512m -Xmn256m"
+      TZ: Asia/Shanghai
+    volumes:
+      - ./rocketmq/broker.conf:/home/rocketmq/broker.conf:ro
+    depends_on:
+      rocketmq-namesrv:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/127.0.0.1/10911'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks:
+      - ticket-net
+
+  sentinel-dashboard:
+    # 若该 tag 拉取失败，可改为 bladex/sentinel-dashboard:1.8.6（与 1.8.8 客户端基本兼容）
+    image: bladex/sentinel-dashboard:1.8.8
+    container_name: ticket-sentinel
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+      # 控制台地址 http://<服务器IP>:8858 ，默认账号密码 sentinel / sentinel
+      - "8858:8858"
+    networks:
+      - ticket-net
+
+  # ============================================================
+  # 应用服务（5 个 Spring Boot 进程）
+  # ============================================================
+  gateway:
+    build:
+      <<: *app-build
+      args:
+        MODULE: gateway
+    image: ticket/gateway:latest
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+    ports:
+      # 冒烟测试脚本直连网关；前端通过 nginx 反代到网关
+      - "9000:9000"
+    depends_on:
+      nacos:
+        condition: service_healthy
+    networks:
+      - ticket-net
+
+  service-user:
+    build:
+      <<: *app-build
+      args:
+        MODULE: service-user
+    image: ticket/service-user:latest
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      DB_URL: "jdbc:mysql://mysql:3306/service-user?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    networks:
+      - ticket-net
+
+  service-event:
+    build:
+      <<: *app-build
+      args:
+        MODULE: service-event
+    image: ticket/service-event:latest
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      DB_URL: "jdbc:mysql://mysql:3306/service-event?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai"
+      ROCKETMQ_ADDR: rocketmq-namesrv:9876
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+      rocketmq-broker:
+        condition: service_healthy
+    networks:
+      - ticket-net
+
+  service-order:
+    build:
+      <<: *app-build
+      args:
+        MODULE: service-order
+    image: ticket/service-order:latest
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      DB_URL: "jdbc:mysql://mysql:3306/service-order?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai"
+      ROCKETMQ_ADDR: rocketmq-namesrv:9876
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+      rocketmq-broker:
+        condition: service_healthy
+    networks:
+      - ticket-net
+
+  service-pay:
+    build:
+      <<: *app-build
+      args:
+        MODULE: service-pay
+    image: ticket/service-pay:latest
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      DB_URL: "jdbc:mysql://mysql:3306/service-pay?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai"
+      ROCKETMQ_ADDR: rocketmq-namesrv:9876
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+      rocketmq-broker:
+        condition: service_healthy
+    networks:
+      - ticket-net
+
+  # ============================================================
+  # 前端（Vue 构建产物 + Nginx）
+  # ============================================================
+  frontend:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.frontend
+    image: ticket/frontend:latest
+    restart: unless-stopped
+    ports:
+      # 浏览器访问 http://<服务器IP>/
+      - "80:80"
+    depends_on:
+      gateway:
+        condition: service_started
+    networks:
+      - ticket-net
+
+volumes:
+  mysql-data:
+  redis-data:
+
+networks:
+  ticket-net:
+    driver: bridge

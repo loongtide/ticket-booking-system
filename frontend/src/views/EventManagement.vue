@@ -135,8 +135,8 @@
         <el-divider />
         <el-row :gutter="8" align="middle">
           <el-col :span="6"><el-input v-model="newSession.sessionName" placeholder="场次名称" size="small" /></el-col>
-          <el-col :span="6"><el-input v-model="newSession.showTime" placeholder="开始时间" size="small" /></el-col>
-          <el-col :span="6"><el-input v-model="newSession.showEndTime" placeholder="结束时间" size="small" /></el-col>
+          <el-col :span="6"><el-date-picker v-model="newSession.showTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" placeholder="开始时间" size="small" style="width:100%" /></el-col>
+          <el-col :span="6"><el-date-picker v-model="newSession.showEndTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" placeholder="结束时间" size="small" style="width:100%" /></el-col>
           <el-col :span="4"><el-button type="primary" size="small" @click="handleAddSession">添加场次</el-button></el-col>
         </el-row>
       </div>

@@ -1,7 +1,7 @@
 package com.ticket.order.feign;
 
 import com.ticket.common.result.R;
-import com.ticket.event.vo.TicketLevelVO;
+import com.ticket.common.vo.TicketLevelVO;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.Collections;

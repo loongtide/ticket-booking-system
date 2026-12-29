@@ -1,7 +1,7 @@
 package com.ticket.order.feign;
 
 import com.ticket.common.result.R;
-import com.ticket.event.vo.TicketLevelVO;
+import com.ticket.common.vo.TicketLevelVO;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.*;
 

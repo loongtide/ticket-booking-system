@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ticket.common.exception.BizException;
 import com.ticket.common.result.R;
+import com.ticket.common.vo.SeatVO;
+import com.ticket.common.vo.TicketLevelVO;
 import com.ticket.event.constant.SeatAreaConstant;
 import com.ticket.event.dto.EventCreateDTO;
 import com.ticket.event.dto.SeatGenerateDTO;
@@ -357,7 +359,16 @@ public class EventServiceImpl implements EventService {
         if (event == null) {
             throw new BizException("活动不存在");
         }
-        BeanUtils.copyProperties(dto, event);
+        // 只覆盖传入的非空字段，避免编辑活动时把未传的字段（如开售/停售时间）清空
+        if (dto.getTitle() != null) event.setTitle(dto.getTitle());
+        if (dto.getDescription() != null) event.setDescription(dto.getDescription());
+        if (dto.getPosterUrl() != null) event.setPosterUrl(dto.getPosterUrl());
+        if (dto.getCategory() != null) event.setCategory(dto.getCategory());
+        if (dto.getVenueName() != null) event.setVenueName(dto.getVenueName());
+        if (dto.getCity() != null) event.setCity(dto.getCity());
+        if (dto.getAddress() != null) event.setAddress(dto.getAddress());
+        if (dto.getSaleStartTime() != null) event.setSaleStartTime(dto.getSaleStartTime());
+        if (dto.getSaleEndTime() != null) event.setSaleEndTime(dto.getSaleEndTime());
         eventMapper.updateById(event);
         log.info("活动修改: id={}", id);
     }

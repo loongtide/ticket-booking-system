@@ -36,13 +36,13 @@
           <el-row :gutter="10">
             <el-col :span="7">
               <el-form-item :label="`场次${index + 1} 开始`">
-                <el-date-picker v-model="session.startTime" type="datetime" placeholder="开始时间"
+                <el-date-picker v-model="session.startTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" placeholder="开始时间"
                   style="width: 100%" />
               </el-form-item>
             </el-col>
             <el-col :span="7">
               <el-form-item label="结束时间">
-                <el-date-picker v-model="session.endTime" type="datetime" placeholder="结束时间"
+                <el-date-picker v-model="session.endTime" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" placeholder="结束时间"
                   style="width: 100%" />
               </el-form-item>
             </el-col>

@@ -1,6 +1,8 @@
 package com.ticket.event.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.ticket.common.vo.SeatVO;
+import com.ticket.common.vo.TicketLevelVO;
 import com.ticket.event.dto.EventCreateDTO;
 import com.ticket.event.dto.SeatGenerateDTO;
 import com.ticket.event.dto.SessionCreateDTO;
